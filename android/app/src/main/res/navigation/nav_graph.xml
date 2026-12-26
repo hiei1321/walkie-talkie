@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/ClientFragment">
+
+    <fragment
+        android:id="@+id/ClientFragment"
+        android:name="cn.rmshadows.textsend.fragments.ClientFragment"
+        android:label="@string/client_fragment_label"
+        tools:layout="@layout/fragment_client">
+
+        <action
+            android:id="@+id/action_ClientFragment_to_ServerFragment"
+            app:destination="@id/ServerFragment" />
+        <action
+            android:id="@+id/action_ClientFragment_to_messengerFragment"
+            app:destination="@id/messengerFragment" />
+        <action
+            android:id="@+id/action_ClientFragment_to_qrScannerFragment"
+            app:destination="@id/qrScannerFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/ServerFragment"
+        android:name="cn.rmshadows.textsend.fragments.ServerFragment"
+        android:label="@string/server_fragment_label"
+        tools:layout="@layout/fragment_server">
+
+        <action
+            android:id="@+id/action_ServerFragment_to_ClientFragment"
+            app:destination="@id/ClientFragment" />
+        <action
+            android:id="@+id/action_ServerFragment_to_messengerFragment"
+            app:destination="@id/messengerFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/messengerFragment"
+        android:name="cn.rmshadows.textsend.fragments.MessengerFragment"
+        android:label="Textsend for Android"
+        tools:layout="@layout/fragment_messenger" >
+        <action
+            android:id="@+id/action_messengerFragment_to_ClientFragment"
+            app:destination="@id/ClientFragment" />
+        <action
+            android:id="@+id/action_messengerFragment_to_ServerFragment"
+            app:destination="@id/ServerFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/qrScannerFragment"
+        android:name="cn.rmshadows.textsend.fragments.QrScannerFragment"
+        android:label="@string/qrcode_fragment_label" />
+    <fragment
+        android:id="@+id/settingsFragment"
+        android:name="cn.rmshadows.textsend.fragments.SettingsFragment"
+        android:label="@string/settings_fragment_label"
+        tools:layout="@layout/fragment_settings" />
+    <action
+        android:id="@+id/action_global_to_settings"
+        app:destination="@id/settingsFragment" />
+</navigation>

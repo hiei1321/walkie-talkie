@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title data-en="TextSend Web">TextSend 兼容模式</title>
+  <script>setTimeout(function () { document.documentElement.classList.add("lang-ready"); }, 2000);</script>
+  <style>
+    :root {
+      --bg: #eef1f6;
+      --ink: #16181d;
+      --muted: #5c6570;
+      --line: #e3e7ee;
+      --card: #fff;
+      --accent: #3d7eff;
+      --accent-ink: #fff;
+      --danger: #c2413b;
+    }
+    * { box-sizing: border-box; }
+    html[data-lang="en"] body { visibility: hidden; }
+    html[data-lang="en"].lang-ready body { visibility: visible; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 400px at 10% -10%, #e7efff 0%, transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 22px 40px;
+      padding-top: calc(28px + env(safe-area-inset-top, 0px));
+      padding-right: calc(22px + env(safe-area-inset-right, 0px));
+      padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(22px + env(safe-area-inset-left, 0px));
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { min-width: 0; }
+    h1 { font-size: 1.45rem; margin: 0; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; white-space: nowrap; }
+    .mode { margin: 3px 0 0; color: var(--muted); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em; }
+    h2 { font-size: 0.82rem; margin: 0 0 10px; color: var(--muted); font-weight: 650; letter-spacing: 0.04em; text-transform: none; }
+    .chip {
+      flex: 0 1 auto;
+      max-width: 16rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.35;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      box-shadow: 0 1px 2px rgba(22, 24, 29, 0.06);
+    }
+    .chip.ok { background: #e8f7ee; color: #157a3a; }
+    .chip.down, .chip.dead { background: var(--danger); color: #fff; }
+    .warn {
+      background: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 14px 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      box-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 8px 24px rgba(22, 24, 29, 0.04);
+    }
+    .warn.danger { background: #fff5f4; color: #8d2d28; }
+    .gate {
+      margin: 14px 0 8px;
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      max-width: 22rem;
+      box-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 8px 24px rgba(22, 24, 29, 0.04);
+    }
+    .gate[hidden] { display: none; }
+    .gate h2 { margin: 0 0 8px; font-size: 1rem; color: var(--ink); letter-spacing: 0; text-transform: none; font-weight: 700; }
+    .gate > p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
+    .gate-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .gate input {
+      flex: 1 1 8rem;
+      min-width: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.2em;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gate button {
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .gate button:disabled { opacity: 0.55; cursor: default; }
+    .gate .err { color: var(--danger); margin: 10px 0 0; font-size: 0.88rem; min-height: 1.2em; }
+    #status { min-height: 1.5em; margin: 0 0 12px; color: var(--muted); font-size: 0.92rem; }
+    .ca-row {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .ca-row[hidden] { display: none; }
+    .ca-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+    }
+    .ca-bar a,
+    button.ca-fold {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0;
+      text-decoration: none;
+      font-weight: 600;
+      line-height: 1;
+      padding: 0 12px;
+      height: 36px;
+      min-height: 36px;
+      border: 0;
+      border-radius: 8px;
+      background: #f3f5f8;
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.06);
+    }
+    button.ca-fold::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: rotate(-45deg);
+    }
+    button.ca-fold[aria-expanded="true"]::after {
+      transform: rotate(45deg);
+    }
+    .ca-bar a:active,
+    button.ca-fold:active {
+      transform: none;
+      background: #e4e9f0;
+      box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.08);
+    }
+    .ca-note { display: block; margin: 8px 0 0; }
+    .ca-steps { margin-top: 8px; font-size: 0.88rem; }
+    .ca-steps p { margin: 6px 0 0; }
+    .ca-steps p:first-child { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 0;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 12px 32px rgba(22, 24, 29, 0.06);
+    }
+    .card.over {
+      box-shadow: 0 0 0 2px var(--accent), 0 12px 32px rgba(22, 24, 29, 0.06);
+    }
+    textarea {
+      width: 100%;
+      min-height: 9rem;
+      font: inherit;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfcfe;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid rgba(61, 126, 255, 0.35); border-color: var(--accent); }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      min-height: 44px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 1px 0 rgba(22, 24, 29, 0.05), 0 2px 6px rgba(22, 24, 29, 0.08);
+      transition: transform 0.08s ease, background 0.08s ease, box-shadow 0.08s ease;
+    }
+    button:active:not(#floatMain):not(.linkish):not(.ca-fold) {
+      transform: translateY(1px);
+      box-shadow: 0 0 0 rgba(22, 24, 29, 0);
+      background: #2c68e6;
+    }
+    button.ghost, label.ghost {
+      background: #f3f5f8;
+      color: var(--ink);
+      padding: 8px 12px;
+      box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.06);
+    }
+    button.ghost:active, label.ghost:active {
+      background: #e4e9f0;
+    }
+    .float-dot button:active { transform: none; background: #fff; }
+    label.ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border-radius: 10px;
+      font: inherit;
+      font-weight: 600;
+    }
+    label.ghost[aria-disabled="true"] {
+      color: #98a0aa;
+      background: #eef1f4;
+      pointer-events: none;
+    }
+    /* 三个选择钮同一宽高。文件夹必须点在真正的 file 上，否则手机打不开目录。 */
+    #pickImg, #pickFile, #pickDir {
+      box-sizing: border-box;
+      width: 7.2em;
+      height: 44px;
+      min-height: 44px;
+      padding: 0 8px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    label.ghost.pick-hit {
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      margin: 0;
+    }
+    .pick-hit input {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button.stop { background: #fff; color: var(--danger); box-shadow: inset 0 0 0 1px #f0c7c4; }
+    button:disabled { color: #98a0aa; background: #eef1f4; }
+    #send { margin-top: 0; }
+    .msg {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: #f7f9fc;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+    .msg .main { flex: 1; min-width: 0; }
+    .when { color: var(--muted); font-size: 0.8rem; margin-bottom: 4px; }
+    .msg pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: inherit;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .tools { display: flex; flex-wrap: wrap; margin-top: 10px; }
+    .tools > * { margin: 0 8px 8px 0; }
+    .empty { color: var(--muted); margin: 0; }
+    .sent-title { margin-top: 16px; }
+    /* iOS 上 display:none / hidden 会导致点「图片」打不开图库 */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .dropzone {
+      margin-top: 10px;
+      min-height: 9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed #c5d0e0;
+      border-radius: 12px;
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      background: #f7f9fc;
+      font-size: 0.92rem;
+      user-select: none;
+    }
+    .dropzone.over {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #f3f7ff;
+    }
+    .dropzone[aria-disabled="true"] {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .pending {
+      margin-top: 12px;
+      border-radius: 12px;
+      padding: 12px;
+      background: #f7f9fc;
+    }
+    .pending h2 { margin-bottom: 8px; }
+    .pending-item {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-top: 1px solid var(--line);
+      font-size: 0.92rem;
+    }
+    .pending-item:first-of-type { border-top: 0; }
+    .pending-item .name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pending-item .meta { color: var(--muted); flex: none; font-size: 0.8rem; }
+    .pending-item button {
+      flex: none;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      background: #fff;
+      color: #1c1c1c;
+    }
+    .progress-wrap {
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-wrap.on { display: block; }
+    .progress-bar {
+      height: 8px;
+      background: #e6ebf2;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #3d7eff, #6aa0ff);
+    }
+    .progress-actions { margin-top: 10px; }
+    .progress-actions button { width: 100%; }
+    .progress-text {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .in-tools { margin-top: 0; }
+    .in-file { align-items: flex-start; }
+    .in-file .pick {
+      flex: none;
+      display: flex;
+      align-items: center;
+      min-width: 28px;
+      min-height: 28px;
+    }
+    .in-file .pick input { width: 20px; height: 20px; }
+    .in-file .fname {
+      font-weight: 650;
+      word-break: break-all;
+    }
+    .in-file .rel { color: var(--muted); font-size: 0.8rem; word-break: break-all; }
+    .in-file .preview {
+      display: block;
+      max-width: 100%;
+      max-height: 200px;
+      margin-top: 8px;
+      border-radius: 8px;
+    }
+    .in-file .file-note { margin: 4px 0 0; color: var(--muted); font-size: 0.8rem; }
+    .in-file button { flex: none; }
+    @media (min-width: 800px) {
+      .grid { grid-template-columns: 1fr 1fr; align-items: start; }
+      textarea { min-height: 18rem; }
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
+    .brand-row .mode { margin: 0; }
+    .linkish {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 650;
+      line-height: 1.2;
+      min-height: 0;
+      padding: 0 2px;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .linkish:active {
+      transform: none;
+      background: transparent;
+      box-shadow: none;
+      color: #2c68e6;
+    }
+    .sheet {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 50;
+      background: rgba(22, 24, 29, 0.28);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+    }
+    .sheet[hidden] { display: none; }
+    .sheet-card {
+      width: min(420px, 100%);
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px 16px 28px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 12px 40px rgba(22, 24, 29, 0.18);
+    }
+    .sheet-card h2 { color: var(--ink); font-size: 1rem; letter-spacing: 0; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+    .check input { width: 18px; height: 18px; }
+    .hint { margin: 4px 0 0 28px; color: var(--muted); font-size: 0.85rem; }
+    .ver { margin: 14px 0; color: var(--muted); font-size: 0.85rem; }
+    .sheet-card > button { width: 100%; }
+    .float-dock {
+      position: fixed;
+      z-index: 40;
+      right: 14px;
+      bottom: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+    .float-menu {
+      position: absolute;
+      right: 0;
+      bottom: 52px;
+      min-width: 132px;
+      padding: 8px;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(22, 24, 29, 0.18);
+    }
+    .float-menu[hidden] { display: none; }
+    .float-menu.below { bottom: auto; top: 52px; }
+    .float-menu button {
+      display: block;
+      width: 100%;
+      min-height: 40px;
+      margin: 0 0 6px;
+      padding: 0 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    .float-menu button:last-child { margin-bottom: 0; }
+    .float-menu p {
+      margin: 8px 2px 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .gesture {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .float-dot {
+      display: flex;
+      align-items: center;
+      touch-action: none;
+    }
+    .float-dot.dragging { opacity: 0.92; }
+    .float-dot button {
+      min-height: 44px;
+      box-shadow: 0 6px 20px rgba(22, 24, 29, 0.18);
+    }
+    #floatMain {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--ink);
+      cursor: grab;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #floatMain.arming { box-shadow: 0 0 0 6px rgba(61, 126, 255, 0.35); }
+    .float-dot.dragging #floatMain { cursor: grabbing; }
+    .float-dot.solo #floatMain { width: 44px; padding: 0; }
+    .float-dot[hidden] { display: none; }
+    .float-lock {
+      background: #f3f5f8;
+      color: var(--ink);
+    }
+    .float-lock[aria-pressed="true"] {
+      background: var(--accent);
+      color: #fff;
+    }
+    .float-dot i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #b0b6bf;
+      flex: none;
+    }
+    .float-dot.ok i { background: #1f9d55; box-shadow: 0 0 0 4px rgba(31, 157, 85, 0.18); }
+    .float-dot.down i, .float-dot.dead i { background: var(--danger); box-shadow: 0 0 0 4px rgba(194, 65, 59, 0.16); }
+    .float-dot.wait i { background: #e0a100; box-shadow: 0 0 0 4px rgba(224, 161, 0, 0.2); }
+    .float-dot.busy i { background: var(--accent); box-shadow: 0 0 0 4px rgba(61, 126, 255, 0.18); }
+    .float-dot span { font-size: 0.82rem; font-weight: 700; }
+    .float-dot span[hidden] { display: none; }
+    .repos {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 18px;
+      margin: 18px 0 0;
+      text-align: center;
+    }
+    .repo-link { position: relative; display: inline-block; }
+    .repo-link > a {
+      display: inline-block;
+      color: var(--accent);
+      font-weight: 650;
+      font-size: 0.92rem;
+      line-height: 1.2;
+      padding: 8px 2px;
+      text-decoration: none;
+    }
+    .repo-qr {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%);
+      padding: 6px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(22, 24, 29, 0.16);
+      z-index: 6;
+      pointer-events: none;
+    }
+    .repo-qr svg { display: block; width: 96px; height: 96px; }
+    .repo-link:hover .repo-qr,
+    .repo-link:focus-within .repo-qr { display: block; }
+    @media (max-width: 799px) {
+      #send { flex: 1 1 100%; }
+      .top { align-items: flex-start; }
+      .chip { max-width: 11rem; }
+      .repos {
+        width: 100%;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <h1>TextSend</h1>
+        <div class="brand-row">
+          <p id="modeLabel" class="mode" data-en="Web">兼容模式</p>
+          <button id="openSettings" class="linkish" type="button" data-en="Settings">设置</button>
+        </div>
+      </div>
+      <div id="link" class="chip wait" data-en="Connecting">连接中</div>
+    </div>
+    <div id="warn" class="warn" data-en="Send text, pictures, and files in the browser. Trusted LAN only. A stopped transfer can resume. 20GB each.">浏览器传文字、图片和文件。只在可信局域网用。中断可续传，单个最大 20GB。</div>
+    <div id="gate" class="gate" hidden>
+      <h2 data-en="Short code">网页短码</h2>
+      <p data-en="Read the 8 digits in the Web window on the phone. This is not the app PIN.">在手机「兼容模式」窗口看 8 位数字，输入后进入。不是 App 的 PIN。</p>
+      <div class="gate-row">
+        <input id="gateCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="8 位数字" aria-label="网页短码" data-en="8 digits" data-en-attr="placeholder" data-aria-en="Short code">
+        <button id="gateGo" type="button" data-en="Enter">进入</button>
+      </div>
+      <p id="gateErr" class="err"></p>
+    </div>
+    <div id="caRow" class="ca-row" hidden>
+      <div class="ca-bar">
+        <a id="installCa" href="/ca.crt" data-en="Install cert">安装证书</a>
+        <button id="caFold" class="ca-fold" type="button" aria-expanded="false" aria-controls="caSteps" data-en="Remove cert">清除证书</button>
+      </div>
+      <p class="ca-note" data-en="Optional. Download the root cert, then install and trust it.">可选。点一下下载根证书，按手机提示安装并信任。</p>
+      <div id="caSteps" class="ca-steps" hidden>
+        <p data-en="A root cert already on the phone cannot be removed from this page. The name is TextSend LAN CA. Menus differ by phone. Look for Trusted credentials or Profiles.">已经装进系统的根证书，网页删不掉。名称是 TextSend LAN CA。机型菜单可能略有不同，找到「受信任的凭据」或「描述文件」即可。</p>
+        <p data-en="Android: Settings → Security and privacy → More security → Encryption and credentials → Trusted credentials → User → TextSend LAN CA → Remove. Some phones list it under User credentials."><b>安卓</b>：设置 → 安全和隐私 → 更多安全和隐私 → 加密与凭据 → 受信任的凭据 → 用户 → TextSend LAN CA → 移除。有的手机在「用户凭据」里。</p>
+        <p data-en="iPhone: Settings → General → VPN and Device Management → TextSend LAN CA → Remove Profile. Then Settings → General → About → Certificate Trust Settings, and turn it off."><b>iPhone</b>：设置 → 通用 → VPN 与设备管理 → TextSend LAN CA → 移除描述文件。再到 设置 → 通用 → 关于本机 → 证书信任设置，确认它已经关掉。</p>
+      </div>
+    </div>
+    <p id="status"></p>
+    <div class="grid">
+      <section class="card" id="sendCard">
+        <h2 id="sendTitle">发给手机</h2>
+        <textarea id="box" autocomplete="off" placeholder="输入文字后点「发送文字」。图片和文件可以直接拖进这个框，或拖到下面的区域。" data-en="Type here, then tap Send text. Drop pictures and files into this box, or onto the area below." data-en-attr="placeholder"></textarea>
+        <div class="tools">
+          <button id="send" type="button" data-en="Send text">发送文字</button>
+          <button id="pickImg" class="ghost" type="button" data-en="Photo">图片</button>
+          <button id="pickFile" class="ghost" type="button" data-en="File">文件</button>
+          <label id="pickDir" class="ghost pick-hit"><span data-en="Folder">文件夹</span><input id="inDir" type="file" webkitdirectory multiple directory></label>
+        </div>
+        <p class="gesture" data-en="The dot at the lower right: tap for the menu, hold to send the text. Moving your finger drags it. To pick a folder, open it first, then tap Use This Folder.">右下角圆点：点一下出菜单，长按发送文字。手指移动是拖动。选文件夹时先点进目标文件夹，再点底部的「使用此文件夹」。</p>
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" data-en="Drop here, or into the box above. They join the queue when you let go.">拖到这里，或直接拖进上面的输入框。松开后加入待发</div>
+        <input id="inImg" class="sr-only" type="file" accept="image/*" multiple>
+        <input id="inFile" class="sr-only" type="file" multiple>
+        <div id="pendingBox" class="pending" hidden>
+          <h2><span data-en="Queued (">待发文件（</span><span id="pendingCount">0</span><span data-en=")">）</span></h2>
+          <div id="pendingList"></div>
+          <div class="tools">
+            <button id="sendPending" type="button" data-en="Send queue">发送待发</button>
+            <button id="clearPending" class="ghost" type="button" data-en="Clear">清空</button>
+          </div>
+          <div id="progressWrap" class="progress-wrap">
+            <div class="progress-bar"><i id="progressBar"></i></div>
+            <p id="progressText" class="progress-text"></p>
+            <div class="progress-actions">
+              <button id="stopSend" class="stop" type="button" data-en="Stop">停止传输</button>
+            </div>
+          </div>
+        </div>
+        <h2 class="sent-title" data-en="Sent">已发出</h2>
+        <p id="sentEmpty" class="empty" data-en="Nothing yet">还没有</p>
+        <div id="sent"></div>
+      </section>
+      <section class="card" id="inCard">
+        <h2 id="inTitle">手机发来的</h2>
+        <div class="tools in-tools">
+          <button id="dlSelected" class="ghost" type="button" data-en="Download selected">下载选中</button>
+          <button id="dlAll" class="ghost" type="button" data-en="Download all">全部下载</button>
+          <button id="stopIn" class="stop" type="button" hidden data-en="Stop">停止下载</button>
+          <button id="clearIn" class="ghost" type="button" data-en="Clear">清空</button>
+        </div>
+        <p id="empty" class="empty" data-en="Nothing yet">还没有</p>
+        <div id="incoming"></div>
+      </section>
+    </div>
+        <div class="repos">
+      <span class="repo-link"><a href="https://github.com/rmshadows/TextSend_Desktop" target="_blank" rel="noopener noreferrer">Desktop</a><span class="repo-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h35v35H0z"/><path stroke="#16181d" d="M1 1.5h7m2 0h2m3 0h3m2 0h3m1 0h1m2 0h7M1 2.5h1m5 0h1m4 0h1m3 0h2m1 0h1m1 0h2m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m3 0h2m4 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m5 0h2m1 0h1m4 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h3m3 0h2m1 0h1m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h1m3 0h1m1 0h1m2 0h3m6 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m1 0h1m5 0h1m2 0h3m1 0h1M1 9.5h1m1 0h5m5 0h3m2 0h1m1 0h1m3 0h1m2 0h5M4 10.5h1m3 0h2m4 0h1m3 0h4m2 0h1m2 0h2m1 0h3M1 11.5h1m1 0h1m2 0h3m2 0h2m1 0h5m4 0h1m1 0h2m2 0h1m1 0h2M1 12.5h4m1 0h1m7 0h1m3 0h3m4 0h1m3 0h3M1 13.5h1m3 0h3m1 0h2m2 0h1m1 0h3m3 0h6m1 0h1m1 0h1m1 0h1M1 14.5h1m1 0h1m4 0h1m3 0h1m3 0h1m1 0h2m4 0h1m2 0h1m3 0h3M2 15.5h1m1 0h5m1 0h2m1 0h5m1 0h1m1 0h1m1 0h1m1 0h3m1 0h2m1 0h1M2 16.5h1m2 0h1m2 0h1m2 0h1m2 0h1m1 0h1m2 0h1m2 0h1m3 0h2m1 0h3M2 17.5h1m1 0h1m1 0h5m1 0h2m2 0h3m2 0h1m1 0h1m1 0h2m1 0h2m3 0h1M2 18.5h2m1 0h1m2 0h1m5 0h2m1 0h1m1 0h4m1 0h1m2 0h2m1 0h4M1 19.5h1m2 0h2m1 0h2m2 0h3m2 0h2m1 0h1m1 0h2m2 0h2m1 0h2m1 0h2M1 20.5h1m1 0h2m1 0h1m1 0h1m1 0h3m2 0h1m1 0h1m2 0h4m2 0h1m1 0h4M1 21.5h1m1 0h1m2 0h3m2 0h1m3 0h2m2 0h2m1 0h1m3 0h1m3 0h1m2 0h1M1 22.5h1m2 0h1m1 0h1m3 0h1m1 0h2m2 0h2m3 0h4m1 0h2m2 0h2m1 0h1M1 23.5h1m2 0h1m1 0h2m5 0h1m5 0h2m5 0h1m1 0h1m1 0h3M1 24.5h1m4 0h1m1 0h2m1 0h3m3 0h1m2 0h8m2 0h3M1 25.5h1m1 0h2m2 0h5m3 0h1m1 0h2m1 0h1m2 0h7m2 0h2M9 26.5h1m1 0h2m2 0h1m1 0h4m3 0h2m3 0h1m1 0h3M1 27.5h7m2 0h1m3 0h5m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2M1 28.5h1m5 0h1m1 0h3m2 0h1m2 0h3m1 0h1m2 0h2m3 0h4M1 29.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m2 0h4m1 0h6m1 0h1M1 30.5h1m1 0h3m1 0h1m1 0h1m1 0h2m3 0h1m2 0h1m4 0h3m2 0h2m2 0h1M1 31.5h1m1 0h3m1 0h1m1 0h4m1 0h4m3 0h1m1 0h1m3 0h2M1 32.5h1m5 0h1m2 0h1m1 0h2m1 0h2m2 0h1m2 0h2m5 0h3M1 33.5h7m1 0h1m2 0h2m1 0h2m1 0h1m4 0h6m3 0h1"/></svg> </span></span>
+      <span class="repo-link"><a href="https://github.com/rmshadows/TextSend_Android" target="_blank" rel="noopener noreferrer">Android</a><span class="repo-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h35v35H0z"/><path stroke="#16181d" d="M1 1.5h7m3 0h1m3 0h3m2 0h3m1 0h1m2 0h7M1 2.5h1m5 0h1m2 0h3m3 0h2m1 0h1m1 0h3m3 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m5 0h1m1 0h1m3 0h2m4 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m5 0h2m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h5m1 0h3m3 0h2m1 0h1m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h1m5 0h1m2 0h3m6 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m1 0h3m3 0h1m2 0h3m2 0h1M1 9.5h1m1 0h5m4 0h4m2 0h1m1 0h1m3 0h1m2 0h5M4 10.5h1m3 0h3m3 0h1m3 0h4m2 0h1m2 0h2m1 0h3M2 11.5h2m1 0h4m2 0h2m1 0h5m4 0h1m1 0h1m3 0h1m1 0h2M1 12.5h6m3 0h1m3 0h1m3 0h3m4 0h2m2 0h3M1 13.5h1m5 0h1m7 0h3m3 0h6m1 0h1m1 0h1m1 0h1M1 14.5h3m5 0h1m1 0h3m2 0h1m1 0h2m4 0h1m2 0h1m3 0h3M2 15.5h2m1 0h3m1 0h4m1 0h4m1 0h1m1 0h1m1 0h1m2 0h2m1 0h2m1 0h1M2 16.5h2m1 0h1m3 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h2m1 0h3M2 17.5h3m1 0h2m1 0h2m1 0h2m2 0h3m2 0h1m1 0h4m1 0h2m3 0h1M1 18.5h3m1 0h1m2 0h1m1 0h1m3 0h2m1 0h1m1 0h4m1 0h1m2 0h2m1 0h4M1 19.5h1m2 0h1m2 0h2m3 0h2m2 0h2m1 0h1m1 0h2m2 0h5m1 0h2M1 20.5h5m2 0h1m3 0h1m2 0h1m1 0h1m2 0h4m3 0h5M1 21.5h3m1 0h4m1 0h2m2 0h3m2 0h2m1 0h1m2 0h2m3 0h1m2 0h1M1 22.5h1m4 0h1m1 0h1m1 0h1m4 0h3m3 0h4m2 0h1m2 0h2m1 0h1M1 23.5h1m1 0h1m2 0h2m1 0h1m2 0h1m6 0h2m4 0h2m1 0h1m1 0h3M1 24.5h1m1 0h1m2 0h1m1 0h2m1 0h2m4 0h1m2 0h8m2 0h3M1 25.5h1m1 0h2m2 0h5m3 0h1m1 0h2m1 0h1m2 0h1m1 0h5m2 0h2M9 26.5h1m1 0h2m1 0h2m1 0h4m3 0h2m3 0h1m1 0h3M1 27.5h7m3 0h1m4 0h3m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2M1 28.5h1m5 0h1m1 0h1m7 0h3m1 0h1m2 0h2m3 0h4M1 29.5h1m1 0h3m1 0h1m1 0h2m1 0h4m1 0h1m2 0h4m1 0h6m1 0h1M1 30.5h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h2m2 0h1m4 0h3m2 0h2m2 0h1M1 31.5h1m1 0h3m1 0h1m1 0h3m1 0h5m3 0h1m1 0h1m3 0h2M1 32.5h1m5 0h1m2 0h1m1 0h2m1 0h2m2 0h1m2 0h3m1 0h1m2 0h3M1 33.5h7m1 0h1m3 0h1m1 0h2m1 0h1m4 0h3m2 0h1m3 0h1"/></svg> </span></span>
+      <span class="repo-link"><a href="https://github.com/rmshadows/TextSend_Utool" target="_blank" rel="noopener noreferrer">uTools</a><span class="repo-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h35v35H0z"/><path stroke="#16181d" d="M1 1.5h7m2 0h3m2 0h3m2 0h3m1 0h1m2 0h7M1 2.5h1m5 0h1m2 0h1m5 0h2m1 0h1m1 0h2m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h3m3 0h1m1 0h1m3 0h3m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m5 0h2m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h3m3 0h3m3 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m1 0h1m1 0h1m2 0h3m3 0h2m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h4m4 0h1m2 0h3m1 0h1M1 9.5h1m1 0h5m2 0h3m1 0h2m2 0h1m1 0h1m3 0h1m2 0h5M2 10.5h1m1 0h1m3 0h1m1 0h1m3 0h1m3 0h4m2 0h1m2 0h2m1 0h3M1 11.5h1m1 0h1m1 0h5m1 0h2m1 0h5m4 0h1m1 0h2m2 0h1m1 0h2M1 12.5h2m1 0h2m2 0h2m2 0h1m1 0h1m3 0h3m4 0h2m2 0h3M1 13.5h1m1 0h3m1 0h2m2 0h2m2 0h3m3 0h6m3 0h1m1 0h1M5 14.5h1m4 0h2m4 0h1m1 0h2m5 0h3m3 0h3M2 15.5h1m1 0h1m1 0h4m1 0h2m3 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h2m1 0h1M2 16.5h1m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m2 0h1m2 0h1m3 0h2m1 0h3M4 17.5h1m2 0h1m3 0h3m1 0h4m2 0h1m1 0h4m1 0h2m3 0h1M2 18.5h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h4m1 0h1m2 0h2m1 0h4M1 19.5h2m2 0h1m1 0h2m1 0h1m3 0h1m1 0h2m1 0h1m1 0h2m2 0h2m1 0h2m1 0h2M1 20.5h2m1 0h1m3 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h4m4 0h4M2 21.5h3m2 0h2m2 0h3m1 0h2m2 0h2m1 0h1m2 0h2m3 0h1m2 0h1M1 22.5h1m1 0h1m1 0h2m5 0h1m3 0h2m3 0h4m2 0h1m2 0h2m1 0h1M1 23.5h1m1 0h1m2 0h3m3 0h3m4 0h2m5 0h1m1 0h1m1 0h3M1 24.5h1m1 0h1m2 0h1m2 0h1m3 0h1m1 0h1m1 0h1m2 0h5m1 0h2m2 0h4M1 25.5h1m2 0h1m2 0h3m3 0h2m2 0h2m1 0h1m2 0h7m3 0h1M9 26.5h1m2 0h1m1 0h2m1 0h4m3 0h2m3 0h1m1 0h3M1 27.5h7m2 0h3m1 0h5m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2M1 28.5h1m5 0h1m1 0h1m1 0h5m1 0h3m1 0h1m2 0h2m3 0h4M1 29.5h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h4m1 0h6m1 0h1M1 30.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h3m2 0h1m4 0h3m2 0h2m2 0h1M1 31.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m3 0h1m1 0h1m3 0h2M1 32.5h1m5 0h1m4 0h5m2 0h1m2 0h2m2 0h2m1 0h3M1 33.5h7m1 0h1m1 0h4m1 0h1m1 0h1m4 0h6m3 0h1"/></svg> </span></span>
+    </div>
+  </div>
+  <div id="settings" class="sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle" data-en="Settings">设置</h2>
+      <label class="check"><input id="optFloat" type="checkbox" checked> <span data-en="Show the status dot">显示悬浮状态点</span></label>
+      <p class="hint" data-en="Tap for Send and Lock. Hold to send the text in the box. If your finger moves, it drags and does not send.">点一下弹出「发送」和「固定」。长按发送输入框里的文字。手指一动就是拖动，不会发出去。</p>
+      <label class="check"><input id="optDlPrompt" type="checkbox"> <span data-en="Ask to save when a file arrives">接收完成后弹出下载框</span></label>
+      <label class="check"><input id="optZoom" type="checkbox"> <span data-en="Stop the page from zooming">禁止页面缩放</span></label>
+      <p class="hint" data-en="Tap to lock the current size. Lock in the dot menu is the same switch.">点一下固定当前大小。圆点菜单里的「固定」是同一个开关。</p>
+      <p id="dlHint" class="hint">手机发来的文件收完后，交给浏览器保存。关掉则点「保存」再放进下载目录。</p>
+      <p id="verLine" class="ver">手机端 —</p>
+      <button id="closeSettings" type="button" data-en="Done">完成</button>
+    </div>
+  </div>
+  <div id="floatDock" class="float-dock">
+    <div id="floatMenu" class="float-menu" hidden>
+      <button id="floatSend" type="button" data-en="Send">发送</button>
+      <button id="floatLock" class="float-lock" type="button" aria-pressed="false" data-en="Lock">固定</button>
+      <p data-en="Hold the dot to send">长按圆点直接发送</p>
+    </div>
+    <div id="floatDot" class="float-dot wait solo" hidden>
+      <button id="floatMain" type="button" aria-label="连接状态" data-en="Connection" data-en-attr="aria-label"><i></i><span id="floatText" hidden></span></button>
+    </div>
+  </div>
+  <script src="/bridge.js"></script>
+</body>
+</html>

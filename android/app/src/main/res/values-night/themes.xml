@@ -1,0 +1,15 @@
+<resources>
+    <style name="Base.Theme.Textsend" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#B69BFF</item>
+        <item name="colorOnPrimary">#2A006E</item>
+        <item name="colorPrimaryContainer">#4B1FA8</item>
+        <item name="colorOnPrimaryContainer">#EDE4FF</item>
+        <item name="colorSurfaceContainer">#1C1828</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="tsFieldStroke">#5A4A86</item>
+        <item name="tsBtnRipple">#66FFFFFF</item>
+        <item name="materialButtonStyle">@style/Widget.Textsend.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Textsend.Button.Outlined</item>
+    </style>
+</resources>

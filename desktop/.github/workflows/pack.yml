@@ -1,0 +1,389 @@
+# 推送到 dev / master 时自动打包。也可 Actions → Pack → Run workflow 手动打指定平台。
+# release.env：PUSH_RELEASE 控制 push 发不发 Release；RELEASE_ENABLE 控制手动且 platform=all 发不发。
+# master 稳定版 tag 为 v<版本>，同版本覆盖并标 latest。dev 稳定版 tag 为 v<版本>-dev，同版本覆盖，不标 latest。
+# 滚动版仍是 rolling-<时间戳>-<分支>，不标 latest。
+name: Pack
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which OS to pack (cannot cross-compile)
+        type: choice
+        options:
+          - all
+          - linux
+          - linux-amd64
+          - linux-arm64
+          - windows
+          - macos
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pack-${{ github.ref }}-${{ github.event.inputs.platform }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_enable: ${{ steps.out.outputs.release_enable }}
+      push_release: ${{ steps.out.outputs.push_release }}
+      version: ${{ steps.out.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read release.env
+        id: out
+        run: |
+          set -euo pipefail
+          [[ -f release.env ]] || { echo "::error::release.env not found"; exit 1; }
+          tmp="$(mktemp)"
+          grep -Ev '^\s*#|^\s*$' release.env > "$tmp" || true
+          if grep -nPv '^[A-Za-z_][A-Za-z0-9_]*=.*$' "$tmp" >/dev/null; then
+            echo "::error::release.env has invalid line(s):"
+            grep -nPv '^[A-Za-z_][A-Za-z0-9_]*=.*$' "$tmp" || true
+            exit 1
+          fi
+          RELEASE_ENABLE=""
+          PUSH_RELEASE=""
+          while IFS= read -r line; do
+            key="${line%%=*}"
+            val="${line#*=}"
+            case "$key" in
+              RELEASE_ENABLE) RELEASE_ENABLE="$val" ;;
+              PUSH_RELEASE) PUSH_RELEASE="$val" ;;
+              *) echo "::error::unknown key in release.env: $key"; exit 1 ;;
+            esac
+          done < "$tmp"
+          normalize_bool() {
+            local name="$1"
+            local value="$2"
+            if [[ "$value" =~ ^[01]$ ]]; then
+              if [[ "$value" == "1" ]]; then value=true; else value=false; fi
+            fi
+            case "$value" in
+              true|false) printf '%s' "$value" ;;
+              *) echo "::error::Invalid ${name}: ${value:-<empty>} (expected 0/1 or false/true)" >&2; exit 1 ;;
+            esac
+          }
+          RELEASE_ENABLE="$(normalize_bool RELEASE_ENABLE "$RELEASE_ENABLE")"
+          PUSH_RELEASE="$(normalize_bool PUSH_RELEASE "$PUSH_RELEASE")"
+          version_file="src/cn.rmshadows.TextSend/application/TextSendMain.java"
+          VERSION="$(sed -n 's/.*String VERSION = "\([^"]*\)".*/\1/p' "$version_file" | head -1)"
+          [[ -n "$VERSION" ]] || { echo "::error::read VERSION failed"; exit 1; }
+          echo "RELEASE_ENABLE=$RELEASE_ENABLE"
+          echo "PUSH_RELEASE=$PUSH_RELEASE"
+          echo "VERSION=$VERSION"
+          echo "release_enable=$RELEASE_ENABLE" >> "$GITHUB_OUTPUT"
+          echo "push_release=$PUSH_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  # Ubuntu 24.04 x64。installer.deb 的 Depends 按本机扫库（常含 libasound2t64，接近 Debian 13）；另打 installer-compat.deb
+  pack-linux-amd64:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'linux' || inputs.platform == 'linux-amd64' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install deb tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          echo "LANG=${LANG:-}"
+          . /etc/os-release
+          echo "OS=$PRETTY_NAME"
+          uname -m
+
+      - name: Pack (./pack/pack.sh)
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          chmod +x pack/*.sh
+          ./pack/pack.sh
+
+      - name: Verify .deb has application menu entry
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(dist/*.deb)
+          if [[ ${#debs[@]} -eq 0 ]]; then
+            echo "no .deb in dist/" >&2
+            exit 1
+          fi
+          for deb in "${debs[@]}"; do
+            echo "==> $deb"
+            dpkg-deb -c "$deb" | grep 'usr/share/applications/textsend.desktop'
+            dpkg-deb -c "$deb" | grep 'usr/share/applications/textsend-cli.desktop'
+            dpkg-deb -c "$deb" | grep 'opt/textsend/bin/TextSend-console'
+            dpkg-deb -c "$deb" | grep 'usr/share/pixmaps/textsend.png'
+          done
+
+      - name: Upload Linux amd64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextSend-linux-amd64
+          path: |
+            dist/*.jar
+            dist/*.tar.gz
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  # Ubuntu 24.04 arm64（公开仓库免费 runner）。私有仓此标签不可用。
+  pack-linux-arm64:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'linux' || inputs.platform == 'linux-arm64' }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install deb tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          echo "LANG=${LANG:-}"
+          . /etc/os-release
+          echo "OS=$PRETTY_NAME"
+          uname -m
+
+      - name: Pack (./pack/pack.sh)
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          chmod +x pack/*.sh
+          ./pack/pack.sh
+
+      - name: Verify .deb has application menu entry
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(dist/*.deb)
+          if [[ ${#debs[@]} -eq 0 ]]; then
+            echo "no .deb in dist/" >&2
+            exit 1
+          fi
+          for deb in "${debs[@]}"; do
+            echo "==> $deb"
+            dpkg-deb -c "$deb" | grep 'usr/share/applications/textsend.desktop'
+            dpkg-deb -c "$deb" | grep 'usr/share/applications/textsend-cli.desktop'
+            dpkg-deb -c "$deb" | grep 'opt/textsend/bin/TextSend-console'
+            dpkg-deb -c "$deb" | grep 'usr/share/pixmaps/textsend.png'
+          done
+
+      - name: Upload Linux arm64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextSend-linux-arm64
+          path: |
+            dist/*.jar
+            dist/*.tar.gz
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  pack-windows:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'windows' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # pack-win.bat 会找 %USERPROFILE%\Program\wix311-binaries
+      - name: Install WiX 3 binaries
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "wix314-binaries.zip"
+          $dest = Join-Path $env:USERPROFILE "Program\wix311-binaries"
+          Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile $zip
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          if (-not (Test-Path (Join-Path $dest "candle.exe"))) {
+            throw "candle.exe missing under $dest"
+          }
+          Write-Host "WiX 3 at $dest"
+
+      - name: Pack (pack\pack.bat → WiX 3)
+        shell: cmd
+        run: pack\pack.bat
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextSend-windows
+          path: |
+            dist/*.jar
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  pack-macos:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'macos' }}
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Pack (./pack/pack.sh)
+        run: |
+          chmod +x pack/*.sh
+          ./pack/pack.sh
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextSend-macos
+          path: |
+            dist/*.jar
+            dist/*.tar.gz
+            dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: [prepare, pack-linux-amd64, pack-linux-arm64, pack-windows, pack-macos]
+    if: >-
+      (
+        (github.event_name == 'push' && needs.prepare.outputs.push_release == 'true') ||
+        (github.event_name == 'workflow_dispatch' && needs.prepare.outputs.release_enable == 'true' && github.event.inputs.platform == 'all')
+      ) &&
+      needs.pack-linux-amd64.result == 'success' &&
+      needs.pack-linux-arm64.result == 'success' &&
+      needs.pack-windows.result == 'success' &&
+      needs.pack-macos.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download packs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: TextSend-*
+          path: release-assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          shopt -s nullglob
+          for dir in release-assets/*; do
+            [[ -d "$dir" ]] || continue
+            for f in "$dir"/*; do
+              [[ -f "$f" ]] || continue
+              base="$(basename "$f")"
+              dest="upload/$base"
+              if [[ -e "$dest" ]]; then
+                if cmp -s "$f" "$dest"; then
+                  echo "same file, skip: $base"
+                  continue
+                fi
+                # 每个平台各自 mvn 打 fat JAR，字节会因时间戳不同而不一致，Release 只留一份。
+                if [[ "$base" == Textsend_*.jar ]]; then
+                  echo "fat JAR already kept, skip: $base ($(basename "$dir"))"
+                  continue
+                fi
+                echo "::error::asset name collision: $base" >&2
+                exit 1
+              fi
+              cp -a "$f" "$dest"
+            done
+          done
+          files=(upload/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::no release assets" >&2
+            exit 1
+          fi
+
+          BRANCH="${GITHUB_REF_NAME}"
+          BRANCH_TAG="$(printf '%s' "$BRANCH" | tr '/' '-')"
+          WHEN="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          STAMP="$(date -u '+%Y%m%d-%H%M%S')"
+          if [[ "$BRANCH" == "master" ]]; then
+            STABLE="v${VERSION}"
+            STABLE_TITLE="TextSend ${VERSION}"
+            LATEST_FLAG=(--latest)
+          else
+            STABLE="v${VERSION}-${BRANCH_TAG}"
+            STABLE_TITLE="TextSend ${VERSION}-${BRANCH_TAG}"
+            LATEST_FLAG=(--latest=false)
+          fi
+          ROLLING="rolling-${STAMP}-${BRANCH_TAG}"
+          notes="$(mktemp)"
+
+          printf 'TextSend %s\n\n分支：%s\n提交：%s\n时间：%s\n' \
+            "$VERSION" "$BRANCH" "$GITHUB_SHA" "$WHEN" > "$notes"
+          if gh release view "$STABLE" >/dev/null 2>&1; then
+            echo "覆盖 ${STABLE}"
+            gh release upload "$STABLE" "${files[@]}" --clobber
+            gh release edit "$STABLE" "${LATEST_FLAG[@]}" --title "$STABLE_TITLE" --notes-file "$notes"
+            git tag -f "$STABLE" "$GITHUB_SHA"
+            git push origin "refs/tags/${STABLE}" --force
+          else
+            echo "创建 ${STABLE}"
+            gh release create "$STABLE" "${files[@]}" \
+              "${LATEST_FLAG[@]}" \
+              --title "$STABLE_TITLE" \
+              --notes-file "$notes" \
+              --target "$GITHUB_SHA"
+          fi
+
+          printf 'TextSend rolling\n\n对应版本：%s\n分支：%s\n提交：%s\n时间：%s\n' \
+            "$VERSION" "$BRANCH" "$GITHUB_SHA" "$WHEN" > "$notes"
+          echo "创建滚动版 ${ROLLING}（不标 latest）"
+          gh release create "$ROLLING" "${files[@]}" \
+            --latest=false \
+            --title "TextSend rolling ${WHEN} (${BRANCH})" \
+            --notes-file "$notes" \
+            --target "$GITHUB_SHA"
+          if [[ "$BRANCH" == "master" ]]; then
+            gh release edit "$STABLE" --latest
+          fi
+
+          gh release view "$STABLE" --json url,tagName -q '.url'
+          gh release view "$ROLLING" --json url,tagName -q '.url'
